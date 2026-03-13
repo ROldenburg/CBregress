@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Funktions-Relationen</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #f5f5f5; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+#topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  background: #1565C0; color: white; padding: 6px 14px; flex-shrink: 0;
+}
+#topbar h1 { font-size: 1.1em; font-weight: bold; }
+#lang-switch { display: flex; gap: 4px; }
+#lang-switch button {
+  padding: 2px 10px; border: 1px solid rgba(255,255,255,0.6);
+  background: transparent; color: white; cursor: pointer; border-radius: 3px; font-size: 0.85em;
+}
+#lang-switch button.active { background: white; color: #1565C0; font-weight: bold; }
+
+#main { display: flex; flex: 1; overflow: hidden; }
+
+#sidebar {
+  width: 180px; flex-shrink: 0; display: flex; flex-direction: column;
+  gap: 4px; padding: 6px; background: #eceff1; overflow-y: auto;
+}
+
+.func-box {
+  background: white; border: 2px solid #ccc; border-radius: 5px;
+  padding: 6px 8px; user-select: none;
+}
+.func-box.active-box { border-color: var(--fc); }
+.func-box-header {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 4px;
+}
+.func-label {
+  font-weight: bold; font-size: 1em; width: 20px; color: var(--fc);
+}
+.func-box-header input[type=checkbox] { cursor: pointer; }
+.func-box-btns { display: flex; gap: 4px; margin-bottom: 4px; }
+.func-box-btns button {
+  flex: 1; padding: 3px 4px; font-size: 0.75em; cursor: pointer;
+  border: 1px solid #bbb; border-radius: 3px; background: #f9f9f9;
+}
+.func-box-btns button:hover { background: #e3f2fd; }
+.func-box-btns button.active-mode { background: var(--fc); color: white; border-color: var(--fc); }
+.fix-row { display: flex; align-items: center; gap: 5px; font-size: 0.8em; }
+.fix-row input[type=checkbox] { cursor: pointer; }
+.term-display {
+  font-size: 0.72em; color: #555; margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-family: monospace;
+}
+
+#canvas-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+#canvas-container { flex: 1; position: relative; overflow: hidden; }
+canvas#mainCanvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+
+#bottom-panel {
+  padding: 6px 10px; background: #eceff1; display: flex; flex-direction: column; gap: 5px; flex-shrink: 0;
+}
+#mode-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#mode-bar button {
+  padding: 4px 12px; font-size: 0.82em; cursor: pointer;
+  border: 1px solid #999; border-radius: 4px; background: #f9f9f9;
+}
+#mode-bar button:hover { background: #e3f2fd; }
+#mode-bar button.active-mode { background: #1565C0; color: white; border-color: #1565C0; }
+
+#relation-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#relation-bar label { font-size: 0.85em; font-weight: bold; color: #333; white-space: nowrap; }
+#relation-input {
+  flex: 1; min-width: 200px; padding: 4px 8px; font-family: monospace; font-size: 0.9em;
+  border: 1px solid #aaa; border-radius: 4px;
+}
+#relation-input.error { border-color: red; background: #fff0f0; }
+#enforce-btn {
+  padding: 4px 12px; font-size: 0.82em; cursor: pointer;
+  border: 1px solid #999; border-radius: 4px; background: #e8f5e9;
+}
+#enforce-btn:hover { background: #c8e6c9; }
+#status-line {
+  font-size: 0.78em; color: #555; min-height: 1.2em;
+}
+
+/* Modal */
+#modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center;
+}
+#modal-overlay.open { display: flex; }
+#modal-box {
+  background: white; border-radius: 8px; padding: 20px; min-width: 320px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+}
+#modal-box h3 { margin-bottom: 10px; font-size: 1em; }
+#modal-term-input {
+  width: 100%; padding: 6px; font-family: monospace; font-size: 1em;
+  border: 1px solid #aaa; border-radius: 4px; margin-bottom: 8px;
+}
+#modal-term-input.error { border-color: red; }
+#modal-err { color: red; font-size: 0.8em; min-height: 1.2em; margin-bottom: 6px; }
+#modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+#modal-btns button {
+  padding: 5px 14px; cursor: pointer; border-radius: 4px; border: 1px solid #aaa; font-size: 0.88em;
+}
+#modal-ok { background: #1565C0; color: white; border-color: #1565C0; }
+
+#working-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(255,255,255,0.7); z-index: 200; align-items: center; justify-content: center;
+}
+#working-overlay.open { display: flex; }
+#working-box {
+  background: white; border-radius: 8px; padding: 20px 30px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.2); text-align: center; font-size: 0.95em;
+}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <h1 id="app-title">Funktions-Relationen</h1>
+  <div id="lang-switch">
+    <button id="btn-de" class="active" onclick="setLang('de')">DE</button>
+    <button id="btn-en" onclick="setLang('en')">EN</button>
+  </div>
+</div>
+
+<div id="main">
+  <div id="sidebar">
+    <!-- Function boxes inserted by JS -->
+  </div>
+  <div id="canvas-area">
+    <div id="canvas-container">
+      <canvas id="mainCanvas"></canvas>
+    </div>
+    <div id="bottom-panel">
+      <div id="mode-bar">
+        <button id="btn-move" onclick="setMode('move')" data-i18n="btn-move">Verschieben</button>
+        <button id="btn-deform" onclick="setMode('deform')" data-i18n="btn-deform">Deformieren</button>
+        <button id="btn-reenforce" onclick="enforceCurrentRelation()" data-i18n="btn-reenforce">Relation neu erzwingen</button>
+        <button onclick="resetView()" data-i18n="btn-reset">Ansicht zurücksetzen</button>
+        <button onclick="clearAllFuncs()" data-i18n="btn-clear">Alle löschen</button>
+      </div>
+      <div id="relation-bar">
+        <label data-i18n="lbl-relation">Relation:</label>
+        <input id="relation-input" type="text" placeholder="z.B. f(x) = g(x+2)" data-i18n-placeholder="relation-placeholder" />
+        <button id="enforce-btn" onclick="enforceCurrentRelation()" data-i18n="btn-enforce">Erzwingen ↵</button>
+      </div>
+      <div id="status-line"></div>
+    </div>
+  </div>
+</div>
+
+<div id="modal-overlay">
+  <div id="modal-box">
+    <h3 id="modal-title">Funktionsterm eingeben</h3>
+    <input id="modal-term-input" type="text" />
+    <div id="modal-err"></div>
+    <div id="modal-btns">
+      <button onclick="closeModal(false)">Abbrechen</button>
+      <button id="modal-ok" onclick="closeModal(true)">OK</button>
+    </div>
+  </div>
+</div>
+
+<div id="working-overlay">
+  <div id="working-box" id="working-text">Berechne...</div>
+</div>
+
+<script>
+// ============================================================
+// CONSTANTS & STATE
+// ============================================================
+const N = 101; // number of support points (odd for x=0 in middle)
+const XMIN = -6, XMAX = 6;
+const DX = (XMAX - XMIN) / (N - 1);
+const xs = Array.from({length: N}, (_, i) => XMIN + i * DX);
+
+const FUNC_NAMES = ['f', 'g', 'h', 'k'];
+const FUNC_COLORS = ['#1565C0', '#C62828', '#2E7D32', '#E65100'];
+
+// Coordinate view state
+let viewXMin = -5, viewXMax = 5, viewYMin = -4, viewYMax = 4;
+let isPanning = false, panStart = null, panViewStart = null;
+
+// Each function: {active, fixed, values: Float64Array(N), termStr}
+let funcs = FUNC_NAMES.map((name, i) => ({
+  active: false, fixed: false,
+  values: new Float64Array(N),
+  termStr: '',
+  color: FUNC_COLORS[i]
+}));
+
+// Interaction state
+let interactMode = 'none'; // 'none','draw','move','deform'
+let activeFuncForDraw = -1; // which func is in draw mode
+let isMouseDown = false;
+let lastMousePos = null;
+let drawingStroke = []; // points collected during draw
+let moveStartY = null; // for vertical move
+let moveStartX = null;
+let moveStartVals = null;
+let deformCenter = null; // {x,y} in data coords
+let deformRadius = 1.5; // in data units
+
+// Relation
+let currentLHS = null, currentRHS = null;
+let currentRelStr = '';
+
+// Modal state
+let modalFuncIdx = -1;
+
+// Language
+let lang = 'de';
+const i18n = {
+  de: {
+    'app-title': 'Funktions-Relationen',
+    'btn-move': 'Verschieben',
+    'btn-deform': 'Deformieren',
+    'btn-reenforce': 'Relation neu erzwingen',
+    'btn-reset': 'Ansicht zurücksetzen',
+    'btn-clear': 'Alle löschen',
+    'lbl-relation': 'Relation:',
+    'btn-enforce': 'Erzwingen ↵',
+    'relation-placeholder': 'z.B. f(x) = g(x+2)',
+    'lbl-active': 'aktiv',
+    'lbl-fix': 'fix',
+    'btn-draw': 'Zeichnen',
+    'btn-term': 'Term',
+    'modal-title': 'Funktionsterm eingeben',
+    'modal-cancel': 'Abbrechen',
+    'modal-ok': 'OK',
+    'status-enforcing': 'Erzwinge Relation...',
+    'status-done': 'Relation erzwungen. Restfehler: ',
+    'status-parse-err': 'Fehler beim Parsen: ',
+    'status-no-free': 'Keine freie Funktion zum Optimieren.',
+    'status-draw-hint': 'Zeichnen: Maus ziehen um Funktion zu zeichnen.',
+    'status-move-hint': 'Verschieben: Funktion wählen und ziehen.',
+    'status-deform-hint': 'Deformieren: Funktion wählen und lokal ziehen.',
+    'working-text': 'Berechne...',
+    'modal-placeholder': 'z.B. x^2, sin(x), ...',
+  },
+  en: {
+    'app-title': 'Function Relations',
+    'btn-move': 'Translate',
+    'btn-deform': 'Deform',
+    'btn-reenforce': 'Re-enforce Relation',
+    'btn-reset': 'Reset View',
+    'btn-clear': 'Clear All',
+    'lbl-relation': 'Relation:',
+    'btn-enforce': 'Enforce ↵',
+    'relation-placeholder': 'e.g. f(x) = g(x+2)',
+    'lbl-active': 'active',
+    'lbl-fix': 'fix',
+    'btn-draw': 'Draw',
+    'btn-term': 'Term',
+    'modal-title': 'Enter function term',
+    'modal-cancel': 'Cancel',
+    'modal-ok': 'OK',
+    'status-enforcing': 'Enforcing relation...',
+    'status-done': 'Relation enforced. Residual: ',
+    'status-parse-err': 'Parse error: ',
+    'status-no-free': 'No free function to optimize.',
+    'status-draw-hint': 'Draw: drag mouse to draw function.',
+    'status-move-hint': 'Translate: select a function and drag.',
+    'status-deform-hint': 'Deform: select a function and drag locally.',
+    'working-text': 'Computing...',
+    'modal-placeholder': 'e.g. x^2, sin(x), ...',
+  }
+};
+
+function t(key) { return i18n[lang][key] || key; }
+
+function setLang(l) {
+  lang = l;
+  document.getElementById('btn-de').classList.toggle('active', l === 'de');
+  document.getElementById('btn-en').classList.toggle('active', l === 'en');
+  applyI18n();
+}
+
+function applyI18n() {
+  document.getElementById('app-title').textContent = t('app-title');
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    el.textContent = t(key);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    el.placeholder = t(el.getAttribute('data-i18n-placeholder'));
+  });
+  // Rebuild sidebar to update labels
+  buildSidebar();
+  redraw();
+}
+
+// ============================================================
+// SIDEBAR BUILDING
+// ============================================================
+function buildSidebar() {
+  const sb = document.getElementById('sidebar');
+  sb.innerHTML = '';
+  FUNC_NAMES.forEach((name, i) => {
+    const box = document.createElement('div');
+    box.className = 'func-box' + (funcs[i].active ? ' active-box' : '');
+    box.id = `funcbox-${i}`;
+    box.style.setProperty('--fc', FUNC_COLORS[i]);
+
+    box.innerHTML = `
+      <div class="func-box-header">
+        <span class="func-label">${name}</span>
+        <input type="checkbox" id="chk-active-${i}" title="${t('lbl-active')}"
+          ${funcs[i].active ? 'checked' : ''} onchange="toggleActive(${i}, this.checked)">
+        <label for="chk-active-${i}" style="font-size:0.78em;color:#555">${t('lbl-active')}</label>
+      </div>
+      <div class="func-box-btns">
+        <button id="btn-draw-${i}" onclick="startDraw(${i})">${t('btn-draw')}</button>
+        <button id="btn-term-${i}" onclick="openModal(${i})">${t('btn-term')}</button>
+      </div>
+      <div class="fix-row">
+        <input type="checkbox" id="chk-fix-${i}" ${funcs[i].fixed ? 'checked' : ''} onchange="toggleFix(${i}, this.checked)">
+        <label for="chk-fix-${i}">${t('lbl-fix')}</label>
+      </div>
+      <div class="term-display" id="term-disp-${i}">${funcs[i].termStr}</div>
+    `;
+    sb.appendChild(box);
+  });
+}
+
+function toggleActive(i, val) {
+  funcs[i].active = val;
+  document.getElementById(`funcbox-${i}`).classList.toggle('active-box', val);
+  if (!val) {
+    funcs[i].values.fill(0);
+    funcs[i].termStr = '';
+    if (document.getElementById(`term-disp-${i}`))
+      document.getElementById(`term-disp-${i}`).textContent = '';
+  }
+  redraw();
+}
+
+function toggleFix(i, val) {
+  funcs[i].fixed = val;
+}
+
+// ============================================================
+// DRAW MODE (hand-draw on canvas)
+// ============================================================
+function startDraw(i) {
+  // Toggle draw mode for this function
+  if (activeFuncForDraw === i && interactMode === 'draw') {
+    setMode('none');
+    return;
+  }
+  activeFuncForDraw = i;
+  funcs[i].active = true;
+  document.getElementById(`chk-active-${i}`).checked = true;
+  document.getElementById(`funcbox-${i}`).classList.add('active-box');
+  interactMode = 'draw';
+  // Update button styles
+  FUNC_NAMES.forEach((_, j) => {
+    const b = document.getElementById(`btn-draw-${j}`);
+    if (b) b.classList.toggle('active-mode', j === i && interactMode === 'draw');
+  });
+  setStatus(t('status-draw-hint'));
+  canvas.style.cursor = 'crosshair';
+}
+
+function setMode(mode) {
+  interactMode = mode;
+  activeFuncForDraw = -1;
+  document.getElementById('btn-move').classList.toggle('active-mode', mode === 'move');
+  document.getElementById('btn-deform').classList.toggle('active-mode', mode === 'deform');
+  FUNC_NAMES.forEach((_, j) => {
+    const b = document.getElementById(`btn-draw-${j}`);
+    if (b) b.classList.remove('active-mode');
+  });
+  if (mode === 'move') setStatus(t('status-move-hint'));
+  else if (mode === 'deform') setStatus(t('status-deform-hint'));
+  else { setStatus(''); canvas.style.cursor = 'default'; }
+  if (mode === 'move' || mode === 'deform') canvas.style.cursor = 'grab';
+}
+
+function setStatus(msg) {
+  document.getElementById('status-line').textContent = msg;
+}
+
+// ============================================================
+// MODAL (term input)
+// ============================================================
+function openModal(i) {
+  modalFuncIdx = i;
+  const overlay = document.getElementById('modal-overlay');
+  const inp = document.getElementById('modal-term-input');
+  document.getElementById('modal-title').textContent = t('modal-title') + ' (' + FUNC_NAMES[i] + ')';
+  document.getElementById('modal-ok').textContent = t('modal-ok');
+  document.querySelector('#modal-btns button:first-child').textContent = t('modal-cancel');
+  inp.value = funcs[i].termStr || '';
+  inp.placeholder = t('modal-placeholder');
+  inp.className = '';
+  document.getElementById('modal-err').textContent = '';
+  overlay.classList.add('open');
+  inp.focus();
+  inp.select();
+}
+
+function closeModal(ok) {
+  if (!ok) {
+    document.getElementById('modal-overlay').classList.remove('open');
+    return;
+  }
+  const i = modalFuncIdx;
+  const inp = document.getElementById('modal-term-input');
+  const errEl = document.getElementById('modal-err');
+  const termStr = inp.value.trim();
+  if (!termStr) {
+    document.getElementById('modal-overlay').classList.remove('open');
+    return;
+  }
+  try {
+    const node = parseTerm(termStr);
+    // Evaluate to check for errors
+    evalNode(node, 0, makeFuncValues());
+    // Fill function values
+    funcs[i].active = true;
+    funcs[i].termStr = termStr;
+    const fv = makeFuncValues();
+    for (let j = 0; j < N; j++) {
+      try { funcs[i].values[j] = evalNode(node, xs[j], fv); }
+      catch(e) { funcs[i].values[j] = 0; }
+    }
+    document.getElementById(`chk-active-${i}`).checked = true;
+    document.getElementById(`funcbox-${i}`).classList.add('active-box');
+    if (document.getElementById(`term-disp-${i}`))
+      document.getElementById(`term-disp-${i}`).textContent = termStr;
+    errEl.textContent = '';
+    inp.className = '';
+    document.getElementById('modal-overlay').classList.remove('open');
+    redraw();
+  } catch(e) {
+    errEl.textContent = t('status-parse-err') + e.message;
+    inp.classList.add('error');
+  }
+}
+
+document.getElementById('modal-term-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') closeModal(true);
+  if (e.key === 'Escape') closeModal(false);
+});
+
+// ============================================================
+// EXPRESSION PARSER
+// ============================================================
+function parseTerm(expr) {
+  const p = new Parser(expr);
+  const node = p.parseExpr();
+  if (p.pos < p.tokens.length) throw new Error('Unerwartetes Zeichen: ' + p.tokens[p.pos].val);
+  return node;
+}
+
+class Parser {
+  constructor(expr) {
+    this.tokens = this.tokenize(expr);
+    this.pos = 0;
+  }
+  tokenize(expr) {
+    const tokens = [];
+    let i = 0;
+    while (i < expr.length) {
+      if (/\s/.test(expr[i])) { i++; continue; }
+      if (/[0-9]/.test(expr[i]) || (expr[i] === '.' && i+1 < expr.length && /[0-9]/.test(expr[i+1]))) {
+        let j = i;
+        while (j < expr.length && /[0-9.]/.test(expr[j])) j++;
+        if (expr[j] === 'e' || expr[j] === 'E') {
+          j++;
+          if (j < expr.length && (expr[j] === '+' || expr[j] === '-')) j++;
+          while (j < expr.length && /[0-9]/.test(expr[j])) j++;
+        }
+        tokens.push({type:'num', val:parseFloat(expr.slice(i,j))});
+        i = j; continue;
+      }
+      if (/[a-zA-Z_]/.test(expr[i])) {
+        let j = i;
+        while (j < expr.length && /[a-zA-Z0-9_]/.test(expr[j])) j++;
+        tokens.push({type:'id', val:expr.slice(i,j)});
+        i = j; continue;
+      }
+      tokens.push({type:'op', val:expr[i]});
+      i++;
+    }
+    return tokens;
+  }
+  peek() { return this.tokens[this.pos]; }
+  consume() { return this.tokens[this.pos++]; }
+  expect(val) {
+    const t = this.consume();
+    if (!t || t.val !== val) throw new Error(`Erwartet '${val}', gefunden '${t ? t.val : 'Ende'}'`);
+    return t;
+  }
+  parseExpr() {
+    let left = this.parseTerm();
+    while (this.peek() && (this.peek().val === '+' || this.peek().val === '-')) {
+      const op = this.consume().val;
+      const right = this.parseTerm();
+      left = {type:'binop', op, left, right};
+    }
+    return left;
+  }
+  parseTerm() {
+    let left = this.parsePow();
+    while (this.peek() && (this.peek().val === '*' || this.peek().val === '/')) {
+      const op = this.consume().val;
+      const right = this.parsePow();
+      left = {type:'binop', op, left, right};
+    }
+    return left;
+  }
+  parsePow() {
+    const base = this.parseUnary();
+    if (this.peek() && this.peek().val === '^') {
+      this.consume();
+      const exp = this.parsePow(); // right-associative
+      return {type:'binop', op:'^', left:base, right:exp};
+    }
+    return base;
+  }
+  parseUnary() {
+    if (this.peek() && this.peek().val === '-') {
+      this.consume();
+      return {type:'unary', op:'-', arg:this.parseUnary()};
+    }
+    if (this.peek() && this.peek().val === '+') {
+      this.consume();
+      return this.parseUnary();
+    }
+    return this.parseAtom();
+  }
+  parseAtom() {
+    const t = this.peek();
+    if (!t) throw new Error('Unerwartetes Ende');
+    if (t.val === '(') {
+      this.consume();
+      const expr = this.parseExpr();
+      this.expect(')');
+      return expr;
+    }
+    if (t.type === 'num') { this.consume(); return {type:'num', val:t.val}; }
+    if (t.type === 'id') {
+      const name = t.val;
+      this.consume();
+      // Check for prime (derivative)
+      let isPrime = false;
+      if (this.peek() && this.peek().val === "'") {
+        this.consume(); isPrime = true;
+      }
+      // Function call?
+      if (this.peek() && this.peek().val === '(') {
+        this.consume();
+        const arg = this.parseExpr();
+        this.expect(')');
+        if (FUNC_NAMES.includes(name)) {
+          return {type: isPrime ? 'funcDeriv' : 'funcCall', name, arg};
+        }
+        if (isPrime) throw new Error(`Ableitung von ${name} nicht unterstützt`);
+        const builtins = ['sqrt','exp','ln','log','sin','cos','tan','asin','acos','atan','abs','sign','floor','ceil','round'];
+        if (builtins.includes(name)) return {type:'builtin', name, arg};
+        throw new Error(`Unbekannte Funktion: ${name}`);
+      }
+      if (isPrime) throw new Error(`Unerwartetes ' nach ${name}`);
+      if (name === 'x') return {type:'var'};
+      if (name === 'pi' || name === 'PI' || name === 'π') return {type:'num', val:Math.PI};
+      if (name === 'e') return {type:'num', val:Math.E};
+      if (name === 'Inf' || name === 'inf' || name === 'infinity') return {type:'num', val:Infinity};
+      throw new Error(`Unbekannte Variable: ${name}`);
+    }
+    throw new Error(`Unerwartetes Token: ${t.val}`);
+  }
+}
+
+function evalNode(node, x, fv) {
+  switch(node.type) {
+    case 'num': return node.val;
+    case 'var': return x;
+    case 'unary':
+      if (node.op === '-') return -evalNode(node.arg, x, fv);
+      return evalNode(node.arg, x, fv);
+    case 'binop': {
+      const l = evalNode(node.left, x, fv);
+      const r = evalNode(node.right, x, fv);
+      switch(node.op) {
+        case '+': return l + r;
+        case '-': return l - r;
+        case '*': return l * r;
+        case '/': return r === 0 ? 0 : l / r;
+        case '^': return Math.pow(l, r);
+      }
+      break;
+    }
+    case 'funcCall': {
+      const xv = evalNode(node.arg, x, fv);
+      return interpFunc(fv[node.name], xv);
+    }
+    case 'funcDeriv': {
+      const xv = evalNode(node.arg, x, fv);
+      return derivFunc(fv[node.name], xv);
+    }
+    case 'builtin': {
+      const v = evalNode(node.arg, x, fv);
+      switch(node.name) {
+        case 'sqrt': return Math.sqrt(Math.max(0,v));
+        case 'exp': return Math.exp(Math.min(100,v));
+        case 'ln': case 'log': return v > 0 ? Math.log(v) : -100;
+        case 'sin': return Math.sin(v);
+        case 'cos': return Math.cos(v);
+        case 'tan': return Math.tan(v);
+        case 'asin': return Math.asin(Math.max(-1,Math.min(1,v)));
+        case 'acos': return Math.acos(Math.max(-1,Math.min(1,v)));
+        case 'atan': return Math.atan(v);
+        case 'abs': return Math.abs(v);
+        case 'sign': return Math.sign(v);
+        case 'floor': return Math.floor(v);
+        case 'ceil': return Math.ceil(v);
+        case 'round': return Math.round(v);
+      }
+      break;
+    }
+  }
+  return 0;
+}
+
+function interpFunc(vals, xv) {
+  if (!vals) return 0;
+  const j = (xv - XMIN) / DX;
+  const j0 = Math.floor(j), j1 = j0 + 1;
+  if (j0 < 0) return vals[0];
+  if (j1 >= N) return vals[N-1];
+  const t = j - j0;
+  return (1-t)*vals[j0] + t*vals[j1];
+}
+
+function derivFunc(vals, xv) {
+  if (!vals) return 0;
+  const j = (xv - XMIN) / DX;
+  const j0 = Math.max(1, Math.min(N-2, Math.round(j)));
+  return (vals[j0+1] - vals[j0-1]) / (2*DX);
+}
+
+function makeFuncValues() {
+  const fv = {};
+  FUNC_NAMES.forEach((name, i) => { fv[name] = funcs[i].values; });
+  return fv;
+}
+
+// ============================================================
+// CANVAS SETUP & COORDINATE TRANSFORMS
+// ============================================================
+const canvas = document.getElementById('mainCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const container = document.getElementById('canvas-container');
+  canvas.width = container.clientWidth;
+  canvas.height = container.clientHeight;
+  redraw();
+}
+window.addEventListener('resize', resizeCanvas);
+
+function dataToCanvas(dx, dy) {
+  const cx = (dx - viewXMin) / (viewXMax - viewXMin) * canvas.width;
+  const cy = (1 - (dy - viewYMin) / (viewYMax - viewYMin)) * canvas.height;
+  return [cx, cy];
+}
+function canvasToData(cx, cy) {
+  const dx = viewXMin + cx / canvas.width * (viewXMax - viewXMin);
+  const dy = viewYMin + (1 - cy / canvas.height) * (viewYMax - viewYMin);
+  return [dx, dy];
+}
+
+// ============================================================
+// RENDERING
+// ============================================================
+function redraw() {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // Background
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+
+  drawGrid();
+  drawAxes();
+
+  // Draw function curves
+  FUNC_NAMES.forEach((name, i) => {
+    if (!funcs[i].active) return;
+    drawFuncCurve(i);
+  });
+}
+
+function drawGrid() {
+  const W = canvas.width, H = canvas.height;
+  ctx.save();
+  ctx.strokeStyle = '#e0e0e0';
+  ctx.lineWidth = 1;
+
+  const step = niceStep((viewXMax - viewXMin) / 10);
+  const xStart = Math.ceil(viewXMin / step) * step;
+  for (let x = xStart; x <= viewXMax + step*0.01; x += step) {
+    const [cx] = dataToCanvas(x, 0);
+    ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, H); ctx.stroke();
+  }
+  const yStep = niceStep((viewYMax - viewYMin) / 8);
+  const yStart = Math.ceil(viewYMin / yStep) * yStep;
+  for (let y = yStart; y <= viewYMax + yStep*0.01; y += yStep) {
+    const [, cy] = dataToCanvas(0, y);
+    ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(W, cy); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function niceStep(s) {
+  const mag = Math.pow(10, Math.floor(Math.log10(s)));
+  const r = s / mag;
+  if (r < 1.5) return mag;
+  if (r < 3.5) return 2*mag;
+  if (r < 7.5) return 5*mag;
+  return 10*mag;
+}
+
+function drawAxes() {
+  const W = canvas.width, H = canvas.height;
+  ctx.save();
+  ctx.strokeStyle = '#555';
+  ctx.lineWidth = 1.5;
+
+  // x-axis
+  const [, cy0] = dataToCanvas(0, 0);
+  ctx.beginPath(); ctx.moveTo(0, cy0); ctx.lineTo(W, cy0); ctx.stroke();
+  // y-axis
+  const [cx0] = dataToCanvas(0, 0);
+  ctx.beginPath(); ctx.moveTo(cx0, 0); ctx.lineTo(cx0, H); ctx.stroke();
+
+  // Tick labels
+  ctx.fillStyle = '#555';
+  ctx.font = '11px Arial';
+  ctx.textAlign = 'center';
+  const step = niceStep((viewXMax - viewXMin) / 10);
+  const xStart = Math.ceil(viewXMin / step) * step;
+  for (let x = xStart; x <= viewXMax + step*0.01; x += step) {
+    if (Math.abs(x) < step*0.01) continue;
+    const [cx] = dataToCanvas(x, 0);
+    const labelY = Math.min(H - 4, Math.max(14, cy0 + 14));
+    ctx.fillText(fmtNum(x), cx, labelY);
+  }
+  ctx.textAlign = 'right';
+  const yStep = niceStep((viewYMax - viewYMin) / 8);
+  const yStart = Math.ceil(viewYMin / yStep) * yStep;
+  for (let y = yStart; y <= viewYMax + yStep*0.01; y += yStep) {
+    if (Math.abs(y) < yStep*0.01) continue;
+    const [, cy] = dataToCanvas(0, y);
+    const labelX = Math.min(W - 4, Math.max(30, cx0 - 4));
+    ctx.fillText(fmtNum(y), labelX, cy + 4);
+  }
+  ctx.restore();
+}
+
+function fmtNum(v) {
+  if (Math.abs(v) < 1e-10) return '0';
+  if (Math.abs(v) >= 1000 || (Math.abs(v) < 0.01 && v !== 0)) return v.toExponential(1);
+  const s = v.toPrecision(4);
+  return parseFloat(s).toString();
+}
+
+function drawFuncCurve(i) {
+  const vals = funcs[i].values;
+  const color = FUNC_COLORS[i];
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  let started = false;
+  for (let j = 0; j < N; j++) {
+    const x = xs[j], y = vals[j];
+    if (!isFinite(y) || isNaN(y)) { started = false; continue; }
+    const [cx, cy] = dataToCanvas(x, y);
+    if (!started) { ctx.moveTo(cx, cy); started = true; }
+    else { ctx.lineTo(cx, cy); }
+  }
+  ctx.stroke();
+
+  // Label at right end
+  const lastFinite = [...vals].reduceRight((acc, v, j) => acc === -1 && isFinite(v) ? j : acc, -1);
+  if (lastFinite >= 0) {
+    const [lx, ly] = dataToCanvas(xs[lastFinite], vals[lastFinite]);
+    ctx.fillStyle = color;
+    ctx.font = 'bold 13px Arial';
+    ctx.textAlign = 'left';
+    ctx.fillText(FUNC_NAMES[i], lx + 4, ly - 4);
+  }
+  ctx.restore();
+}
+
+// ============================================================
+// MOUSE INTERACTION
+// ============================================================
+let hoveredFuncIdx = -1;
+
+canvas.addEventListener('mousedown', onMouseDown);
+canvas.addEventListener('mousemove', onMouseMove);
+canvas.addEventListener('mouseup', onMouseUp);
+canvas.addEventListener('mouseleave', onMouseUp);
+canvas.addEventListener('wheel', onWheel, {passive:false});
+
+// Also handle touchpad pan via middle mouse or right mouse
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+function getCanvasPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  return [(e.clientX - rect.left) * scaleX, (e.clientY - rect.top) * scaleY];
+}
+
+function findNearestFunc(cx, cy) {
+  // Find active function nearest to canvas point (cx,cy)
+  let best = -1, bestDist = 30; // 30px threshold
+  const [dx] = canvasToData(cx, cy);
+  FUNC_NAMES.forEach((name, i) => {
+    if (!funcs[i].active) return;
+    const j = Math.round((dx - XMIN) / DX);
+    if (j < 0 || j >= N) return;
+    const [, fcy] = dataToCanvas(xs[j], funcs[i].values[j]);
+    const dist = Math.abs(fcy - cy);
+    if (dist < bestDist) { bestDist = dist; best = i; }
+  });
+  return best;
+}
+
+function onMouseDown(e) {
+  if (e.button === 1 || (e.button === 0 && e.altKey)) {
+    // Pan mode
+    isPanning = true;
+    panStart = getCanvasPos(e);
+    panViewStart = {xMin:viewXMin, xMax:viewXMax, yMin:viewYMin, yMax:viewYMax};
+    canvas.style.cursor = 'grabbing';
+    return;
+  }
+  if (e.button !== 0) return;
+
+  isMouseDown = true;
+  const [cx, cy] = getCanvasPos(e);
+  const [dx, dy] = canvasToData(cx, cy);
+  lastMousePos = {cx, cy, dx, dy};
+
+  if (interactMode === 'draw' && activeFuncForDraw >= 0) {
+    drawingStroke = [{x:dx, y:dy}];
+    // Paint the single point
+    const j = Math.round((dx - XMIN) / DX);
+    if (j >= 0 && j < N) funcs[activeFuncForDraw].values[j] = dy;
+    redraw();
+  } else if (interactMode === 'move') {
+    hoveredFuncIdx = findNearestFunc(cx, cy);
+    if (hoveredFuncIdx >= 0) {
+      moveStartY = dy;
+      moveStartX = dx;
+      moveStartVals = new Float64Array(funcs[hoveredFuncIdx].values);
+      canvas.style.cursor = 'grabbing';
+    }
+  } else if (interactMode === 'deform') {
+    hoveredFuncIdx = findNearestFunc(cx, cy);
+    if (hoveredFuncIdx >= 0) {
+      deformCenter = {x:dx, y:dy};
+      canvas.style.cursor = 'grabbing';
+    }
+  }
+}
+
+function onMouseMove(e) {
+  const [cx, cy] = getCanvasPos(e);
+  const [dx, dy] = canvasToData(cx, cy);
+
+  if (isPanning && panStart) {
+    const ddx = (dx - canvasToData(panStart[0], panStart[1])[0]);
+    const ddy = (dy - canvasToData(panStart[0], panStart[1])[1]);
+    const w = panViewStart.xMax - panViewStart.xMin;
+    const h = panViewStart.yMax - panViewStart.yMin;
+    const ndx = (cx - panStart[0]) / canvas.width * w;
+    const ndy = (cy - panStart[1]) / canvas.height * h;
+    viewXMin = panViewStart.xMin - ndx;
+    viewXMax = panViewStart.xMax - ndx;
+    viewYMin = panViewStart.yMin + ndy;
+    viewYMax = panViewStart.yMax + ndy;
+    redraw(); return;
+  }
+
+  if (!isMouseDown) {
+    // Hover: find nearest func
+    if (interactMode === 'move' || interactMode === 'deform') {
+      const fi = findNearestFunc(cx, cy);
+      canvas.style.cursor = fi >= 0 ? 'grab' : 'default';
+    }
+    lastMousePos = {cx, cy, dx, dy};
+    return;
+  }
+
+  if (interactMode === 'draw' && activeFuncForDraw >= 0) {
+    drawingStroke.push({x:dx, y:dy});
+    // Paint along stroke using linear interpolation between last and current
+    const prev = drawingStroke[drawingStroke.length-2];
+    if (prev) {
+      const steps = Math.max(1, Math.round(Math.abs((dx - prev.x) / DX) * 2));
+      for (let s = 0; s <= steps; s++) {
+        const t = steps > 0 ? s/steps : 0;
+        const px = prev.x + t*(dx - prev.x);
+        const py = prev.y + t*(dy - prev.y);
+        const j = Math.round((px - XMIN) / DX);
+        if (j >= 0 && j < N) funcs[activeFuncForDraw].values[j] = py;
+      }
+    } else {
+      const j = Math.round((dx - XMIN) / DX);
+      if (j >= 0 && j < N) funcs[activeFuncForDraw].values[j] = dy;
+    }
+    redraw();
+  } else if (interactMode === 'move' && hoveredFuncIdx >= 0 && moveStartVals) {
+    if (e.shiftKey) {
+      // Horizontal shift (re-sample)
+      const shiftX = dx - moveStartX;
+      const shiftJ = shiftX / DX;
+      for (let j = 0; j < N; j++) {
+        const srcJ = j - shiftJ;
+        if (srcJ < 0) funcs[hoveredFuncIdx].values[j] = moveStartVals[0];
+        else if (srcJ >= N-1) funcs[hoveredFuncIdx].values[j] = moveStartVals[N-1];
+        else {
+          const j0 = Math.floor(srcJ), t = srcJ - j0;
+          funcs[hoveredFuncIdx].values[j] = (1-t)*moveStartVals[j0] + t*moveStartVals[j0+1];
+        }
+      }
+    } else {
+      // Vertical shift
+      const shiftY = dy - moveStartY;
+      for (let j = 0; j < N; j++) {
+        funcs[hoveredFuncIdx].values[j] = moveStartVals[j] + shiftY;
+      }
+    }
+    redraw();
+  } else if (interactMode === 'deform' && hoveredFuncIdx >= 0 && deformCenter) {
+    // Local deformation with Gaussian bump
+    const pullY = dy - deformCenter.y;
+    const pullX = dx - deformCenter.x;
+    const sigma = deformRadius * 0.4;
+    for (let j = 0; j < N; j++) {
+      const distX = xs[j] - deformCenter.x;
+      const weight = Math.exp(-distX*distX / (2*sigma*sigma));
+      funcs[hoveredFuncIdx].values[j] += pullY * weight * 0.15;
+    }
+    deformCenter = {x:dx, y:dy};
+    redraw();
+  }
+
+  lastMousePos = {cx, cy, dx, dy};
+}
+
+function onMouseUp(e) {
+  if (isPanning) {
+    isPanning = false;
+    canvas.style.cursor = interactMode === 'none' ? 'default' : 'grab';
+    return;
+  }
+  if (isMouseDown) {
+    isMouseDown = false;
+    if (interactMode === 'draw') {
+      // Smooth the drawn curve with a simple moving average
+      if (activeFuncForDraw >= 0) {
+        const vals = funcs[activeFuncForDraw].values;
+        const smoothed = new Float64Array(vals);
+        for (let pass = 0; pass < 3; pass++) {
+          for (let j = 1; j < N-1; j++) {
+            smoothed[j] = 0.25*vals[j-1] + 0.5*vals[j] + 0.25*vals[j+1];
+          }
+          vals.set(smoothed);
+        }
+        redraw();
+      }
+    }
+    hoveredFuncIdx = -1;
+    moveStartVals = null;
+    deformCenter = null;
+    if (interactMode === 'move' || interactMode === 'deform')
+      canvas.style.cursor = 'grab';
+  }
+}
+
+function onWheel(e) {
+  e.preventDefault();
+  const [cx, cy] = getCanvasPos(e);
+  const [dx, dy] = canvasToData(cx, cy);
+  const factor = e.deltaY > 0 ? 1.12 : 1/1.12;
+  viewXMin = dx + (viewXMin - dx) * factor;
+  viewXMax = dx + (viewXMax - dx) * factor;
+  viewYMin = dy + (viewYMin - dy) * factor;
+  viewYMax = dy + (viewYMax - dy) * factor;
+  redraw();
+}
+
+// ============================================================
+// RELATION ENFORCEMENT (OPTIMIZER)
+// ============================================================
+document.getElementById('relation-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') enforceCurrentRelation();
+});
+
+function parseRelation(str) {
+  const eqIdx = str.indexOf('=');
+  if (eqIdx < 0) throw new Error('Kein Gleichheitszeichen gefunden');
+  const lStr = str.slice(0, eqIdx).trim();
+  const rStr = str.slice(eqIdx+1).trim();
+  const lhs = parseTerm(lStr);
+  const rhs = parseTerm(rStr);
+  return {lhs, rhs};
+}
+
+function enforceCurrentRelation() {
+  const relStr = document.getElementById('relation-input').value.trim();
+  if (!relStr) return;
+
+  let lhs, rhs;
+  try {
+    ({lhs, rhs} = parseRelation(relStr));
+    document.getElementById('relation-input').classList.remove('error');
+  } catch(e) {
+    setStatus(t('status-parse-err') + e.message);
+    document.getElementById('relation-input').classList.add('error');
+    return;
+  }
+
+  const freeIdxs = FUNC_NAMES.map((_, i) => i).filter(i => funcs[i].active && !funcs[i].fixed);
+  if (freeIdxs.length === 0) {
+    setStatus(t('status-no-free'));
+    return;
+  }
+
+  // Determine which functions appear in the relation
+  const usedFuncs = new Set();
+  function collectFuncs(node) {
+    if (!node) return;
+    if (node.type === 'funcCall' || node.type === 'funcDeriv') usedFuncs.add(node.name);
+    if (node.left) collectFuncs(node.left);
+    if (node.right) collectFuncs(node.right);
+    if (node.arg) collectFuncs(node.arg);
+  }
+  collectFuncs(lhs); collectFuncs(rhs);
+
+  // Only optimize functions that are in the relation and free
+  const optIdxs = freeIdxs.filter(i => usedFuncs.has(FUNC_NAMES[i]));
+  if (optIdxs.length === 0) {
+    // Still evaluate to check
+    setStatus(t('status-no-free'));
+    return;
+  }
+
+  currentLHS = lhs; currentRHS = rhs; currentRelStr = relStr;
+
+  // Show working indicator and run async
+  const workingEl = document.getElementById('working-overlay');
+  document.querySelector('#working-overlay #working-box').textContent = t('working-text');
+  workingEl.classList.add('open');
+
+  setTimeout(() => {
+    try {
+      const residual = runOptimizer(lhs, rhs, optIdxs);
+      setStatus(t('status-done') + residual.toFixed(4));
+    } catch(e) {
+      setStatus('Fehler: ' + e.message);
+    }
+    workingEl.classList.remove('open');
+    redraw();
+  }, 20);
+}
+
+function runOptimizer(lhs, rhs, optIdxs) {
+  // Adam optimizer
+  const lambda = 0.02; // regularization: stay close to old values
+  const nIter = 120;
+  const lr = 0.05;
+  const beta1 = 0.9, beta2 = 0.999, eps_adam = 1e-8;
+  const pert = 1e-5;
+
+  // Save old values for regularization
+  const oldVals = optIdxs.map(i => new Float64Array(funcs[i].values));
+
+  // Adam state
+  const m = optIdxs.map(() => new Float64Array(N));
+  const v = optIdxs.map(() => new Float64Array(N));
+
+  const fv = {};
+  FUNC_NAMES.forEach((name, idx) => { fv[name] = funcs[idx].values; });
+
+  function computeResiduals() {
+    const r = new Float64Array(N);
+    for (let j = 0; j < N; j++) {
+      try {
+        r[j] = evalNode(lhs, xs[j], fv) - evalNode(rhs, xs[j], fv);
+      } catch(e) { r[j] = 0; }
+    }
+    return r;
+  }
+
+  let lastResidual = 0;
+  for (let iter = 0; iter < nIter; iter++) {
+    const resid = computeResiduals();
+    lastResidual = resid.reduce((s, r) => s + r*r, 0);
+    if (lastResidual < 1e-10 * N) break;
+
+    // Compute gradient for each free function
+    optIdxs.forEach((fi, oi) => {
+      const grad = new Float64Array(N);
+      for (let k = 0; k < N; k++) {
+        // Perturb y_fi[k]
+        funcs[fi].values[k] += pert;
+        // Recompute cost (only residuals at points affected by this perturbation)
+        // For efficiency: recompute all N points (exact)
+        let dc = 0;
+        for (let j = 0; j < N; j++) {
+          try {
+            const r = evalNode(lhs, xs[j], fv) - evalNode(rhs, xs[j], fv);
+            dc += r*r - resid[j]*resid[j];
+          } catch(e) {}
+        }
+        funcs[fi].values[k] -= pert;
+        // Gradient of total cost including regularization
+        grad[k] = dc / pert + 2 * lambda * (funcs[fi].values[k] - oldVals[oi][k]);
+      }
+      // Adam update
+      const t_adam = iter + 1;
+      for (let k = 0; k < N; k++) {
+        m[oi][k] = beta1 * m[oi][k] + (1-beta1) * grad[k];
+        v[oi][k] = beta2 * v[oi][k] + (1-beta2) * grad[k]*grad[k];
+        const mhat = m[oi][k] / (1 - Math.pow(beta1, t_adam));
+        const vhat = v[oi][k] / (1 - Math.pow(beta2, t_adam));
+        funcs[fi].values[k] -= lr * mhat / (Math.sqrt(vhat) + eps_adam);
+      }
+    });
+  }
+
+  // Final residual
+  const finalR = computeResiduals();
+  return finalR.reduce((s, r) => s + r*r, 0) / N;
+}
+
+// ============================================================
+// UTILITY FUNCTIONS
+// ============================================================
+function resetView() {
+  viewXMin = -5; viewXMax = 5; viewYMin = -4; viewYMax = 4;
+  redraw();
+}
+
+function clearAllFuncs() {
+  funcs.forEach((f, i) => {
+    f.active = false; f.fixed = false;
+    f.values.fill(0); f.termStr = '';
+  });
+  currentLHS = null; currentRHS = null;
+  document.getElementById('relation-input').value = '';
+  setStatus('');
+  buildSidebar();
+  redraw();
+}
+
+// ============================================================
+// KEYBOARD SHORTCUTS
+// ============================================================
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'Escape') {
+    if (document.getElementById('modal-overlay').classList.contains('open')) {
+      closeModal(false);
+    } else {
+      setMode('none');
+    }
+  }
+  if (e.key === 'm' || e.key === 'M') setMode('move');
+  if (e.key === 'd' || e.key === 'D') setMode('deform');
+  if (e.key === 'r' || e.key === 'R') resetView();
+});
+
+// ============================================================
+// INIT
+// ============================================================
+buildSidebar();
+setTimeout(resizeCanvas, 0);
+
+// Demo: show axes nicely on load
+setTimeout(() => {
+  redraw();
+}, 100);
+</script>
+</body>
+</html>
